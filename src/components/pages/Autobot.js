@@ -1,6 +1,5 @@
 /* ==========================================================================
-   SIT Hero (IT Hero) — 5) Autobot Page
-   (ตรงตาม Wireframe หน้า 21–22: Top Questions, General Question, Most Useful, Navigator, Contact Admin)
+   IT Hero — 5) Autobot Page
    ========================================================================== */
 
 window.ITHeroPages = window.ITHeroPages || {};
@@ -11,21 +10,12 @@ window.ITHeroPages = window.ITHeroPages || {};
   const { cx, btnPrimary, inputCls, useApp } = window.ITHeroUtils;
   const { Icon } = window.ITHeroIcons;
   const { Page, PageHeader } = window.ITHeroCommon;
-  const { TOP_QUESTIONS, ANSWERS, NAV_LINKS } = window.ITHeroData;
-
-  const NAV_ICONS = {
-    home: "compass",
-    course: "book",
-    community: "users",
-    knowledge: "library",
-    autobot: "bot"
-  };
+  const { TOP_QUESTIONS, ANSWERS, COURSE_CATALOG, TRACKS } = window.ITHeroData;
 
   const TOPICS = [
     ["general", "General Question (คำถามทั่วไป)"],
     ["useful", "Most Useful Questions (คำถามยอดนิยม)"],
-    ["admin", "Contact Admin (ติดต่อแอดมิน)"],
-    ["nav", "Navigator (นำทางไปยังหน้าต่างๆ)"]
+    ["admin", "Contact Admin (ติดต่อแอดมิน)"]
   ];
 
   function BotAvatar({ size = 36 }) {
@@ -36,33 +26,6 @@ window.ITHeroPages = window.ITHeroPages || {};
         style: { width: size, height: size }
       },
       h(Icon, { n: "bot", size: size * 0.55 })
-    );
-  }
-
-  function NavCard({ to }) {
-    const { go } = useApp();
-    const info = NAV_LINKS[to] || ["Page", ""];
-    return h(
-      "button",
-      {
-        type: "button",
-        onClick: function () {
-          go(to);
-        },
-        className: "btn-press group flex min-h-[56px] w-full items-center gap-3 rounded-xl border border-ocean/40 bg-mint/50 px-3.5 py-2.5 text-left transition-colors hover:border-steel hover:bg-mint"
-      },
-      h(
-        "span",
-        { className: "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-steel" },
-        h(Icon, { n: NAV_ICONS[to] || "compass" })
-      ),
-      h(
-        "span",
-        { className: "min-w-0 flex-1" },
-        h("span", { className: "block text-[15px] font-semibold text-navy" }, info[0]),
-        h("span", { className: "block text-[13px] text-navy/75" }, info[1])
-      ),
-      h(Icon, { n: "arrowRight", size: 18, className: "text-steel transition-transform duration-200 group-hover:translate-x-1" })
     );
   }
 
@@ -93,7 +56,7 @@ window.ITHeroPages = window.ITHeroPages || {};
     function answerFor(key, raw) {
       if (key === "general") {
         return {
-          text: "ถามเรื่องการวางแผนการเรียน การเตรียมสอบ การเลือก Track หรือชีวิตในรั้ว IT KMUTT ได้เลยครับ เลือกคำถามด้านล่างหรือพิมพ์ถามในช่องแชตได้เลย!",
+          text: "ถามเรื่องการวางแผนการเรียน การเตรียมสอบ การเลือก Track หรือพิมพ์รหัสวิชา (เช่น INT101, INT120, INT241) เข้ามาได้เลยครับ เดี๋ยวช่วยค้นคำตอบให้ทันที!",
           chips: TOP_QUESTIONS.slice(0, 3)
         };
       }
@@ -101,56 +64,97 @@ window.ITHeroPages = window.ITHeroPages || {};
         return {
           intro: "คำถามที่ถูกถามบ่อยที่สุด: " + TOP_QUESTIONS[0],
           text: ANSWERS[0].text,
-          links: ANSWERS[0].links
+          items: ANSWERS[0].items,
+          chips: ANSWERS[0].chips
         };
       }
       if (key === "admin") {
         return {
-          text: "ต้องการติดต่อทีมงานแอดมิน IT Hero? สามารถส่งอีเมลมาได้ที่ ithero.admin@mail.kmutt.ac.th พร้อมแจ้งรหัสนักศึกษาและเรื่องที่ต้องการให้ช่วยเหลือ ทีมงานจะตอบกลับภายใน 1–2 วันทำการครับ"
-        };
-      }
-      if (key === "nav") {
-        return {
-          text: "ต้องการให้พาไปที่หน้าไหนของ IT Hero เลือกการ์ดด้านล่างได้เลยครับ:",
-          links: ["course", "community", "knowledge", "home"]
+          text: "ช่องทางติดต่อทีมงานแอดมิน IT Hero:",
+          items: [
+            "• อีเมลติดต่อ: ithero.admin@mail.kmutt.ac.th",
+            "• ข้อมูลที่ควรแจ้ง: รหัสนักศึกษา, ชื่อวิชา/หน้าเว็บที่พบปัญหา หรือข้อเสนอแนะเพิ่มเติม",
+            "• ระยะเวลาตอบกลับ: ภายใน 1–2 วันทำการครับ"
+          ]
         };
       }
       if (typeof key === "number" && ANSWERS[key]) {
         return {
           text: ANSWERS[key].text,
-          links: ANSWERS[key].links
+          items: ANSWERS[key].items,
+          chips: ANSWERS[key].chips
         };
       }
 
-      const s = (raw || "").toLowerCase();
-      if (/กินไร|อาหาร|โรงอาหาร|บางมด/.test(s)) {
+      const s = (raw || "").trim();
+      const lower = s.toLowerCase();
+
+      /* 1. ค้นหาข้อมูลรายวิชาจริงตามรหัสวิชา เช่น INT101, INT120, GEN121 */
+      const codeMatch = s.toUpperCase().match(/\b(INT|GEN|LNG)\s*-?\s*(\d{3})\b/);
+      if (codeMatch && COURSE_CATALOG) {
+        const cleanCode = codeMatch[1] + codeMatch[2];
+        const course = COURSE_CATALOG[cleanCode];
+        if (course) {
+          return {
+            intro: "ข้อมูลรายวิชา " + course.code + " · " + course.name,
+            text: "หน่วยกิต: " + (course.creditDetail || course.credits + " หน่วยกิต"),
+            items: [
+              "• เนื้อหาที่เรียน (What): " + course.what,
+              "• เหตุผลที่ต้องเรียน (Why): " + course.why
+            ],
+            chips: ["เลือก Track สายอาชีพไหนดีตอนปี 2", "หาชีทสรุปวิชา INT100 / INT101 ได้ที่ไหน"]
+          };
+        }
+      }
+
+      /* 2. คำถามเรื่องค่าเทอม / หน่วยกิต */
+      if (/ค่าเทอม|ค่าเล่าเรียน|หน่วยกิต|128|45,?100/.test(lower)) {
+        return ANSWERS[5];
+      }
+
+      /* 3. คำถามเรื่องสายอาชีพ / Track */
+      if (/track|แทรค|สายอาชีพ|เลือกสาย/.test(lower)) {
         return {
-          text: "โพยร้านเด็ดรอบ มจธ. (บางมด): 1) โรงอาหารกลางพระจอม & ใต้ตึกเรียนรวม CB2 ประหยัดและไว 2) โซนหน้าม. & ซอยประชาอุทิศ 45 มีทั้งข้าวมันไก่ ก๋วยเตี๋ยว และคาเฟ่นั่งปั่นงาน!",
+          text: "รายชื่อสายอาชีพ (Career Track) ทั้งหมด 9 สายในหลักสูตร IT KMUTT:",
+          items: (TRACKS || []).map(function (t) {
+            return "• " + t[1] + " — " + t[2];
+          }),
+          chips: ["ฝึกงาน / สหกิจศึกษาต้องเตรียมอะไรบ้าง", "แนวทางการเตรียมตัวเข้าเรียน IT ปี 1"]
+        };
+      }
+
+      /* 4. คำถามเรื่องฝึกงาน / สหกิจ */
+      if (/ฝึกงาน|สหกิจ|intern|int509|พอร์ต|resume/.test(lower)) {
+        return ANSWERS[3];
+      }
+
+      /* 5. คำถามเรื่องชีทสรุป */
+      if (/note|summary|pdf|สรุป|ชีท/.test(lower)) {
+        return ANSWERS[4];
+      }
+
+      /* 6. คำถามเรื่องเตรียมตัวปี 1 / เรียนยังไงไม่ติด F */
+      if (/ปี\s*1|เตรียมตัว|น้องใหม่|freshy/.test(lower)) {
+        return ANSWERS[1];
+      }
+      if (/ติด\s*f|เกรด|สอบ|f\b/.test(lower)) {
+        return ANSWERS[0];
+      }
+
+      if (/กินไร|อาหาร|โรงอาหาร|บางมด/.test(lower)) {
+        return {
+          text: "โพยร้านเด็ดรอบ มจธ. (บางมด):",
+          items: [
+            "• โรงอาหารกลางพระจอม & ใต้ตึกเรียนรวม CB2: ประหยัด สะดวก และคิวไว",
+            "• ซอยประชาอุทิศ 45 & หน้าม.: มีทั้งข้าวมันไก่ ก๋วยเตี๋ยว และคาเฟ่นั่งปั่นโปรเจกต์!"
+          ],
           chips: TOP_QUESTIONS.slice(0, 2)
         };
       }
-      if (/course|track|subject|หลักสูตร|วิชา|แทรค|สาย/.test(s)) {
-        return {
-          text: "คุณสามารถดูรายวิชาทั้งหมดแยกตามชั้นปี (ปี 1–4) เทอม และสายอาชีพทั้ง 9 สายได้ที่หน้า Course Guide เลยครับ",
-          links: ["course"]
-        };
-      }
-      if (/note|summary|pdf|สรุป|ชีท|int10/.test(s)) {
-        return {
-          text: "ชีทสรุปของวิชา INT100, INT101, INT120, INT130, INT140 และวิชาอื่นๆ อยู่ในหน้า Knowledge Vault พร้อมเปิดอ่านพรีวิวได้เลยครับ",
-          links: ["knowledge"]
-        };
-      }
-      if (/post|ask|community|กระทู้|ถาม|รุ่นพี่/.test(s)) {
-        return {
-          text: "สามารถเข้าไปตั้งกระทู้ถามเพื่อนๆ และรุ่นพี่ หรือค้นหากระทู้เก่าๆ ได้ในหน้า Community ครับ",
-          links: ["community"]
-        };
-      }
+
       return {
-        text: "ขอบคุณสำหรับคำถามครับ! ลองเลือกดูจากหมวดคำถามยอดฮิตด้านล่าง หรือคลิกลิงก์เพื่อไปยังส่วนต่างๆ ของเว็บไซต์ได้เลยครับ",
-        chips: TOP_QUESTIONS.slice(0, 3),
-        links: ["course", "knowledge"]
+        text: "ยังไม่พบข้อมูลที่ตรงกับคำถามนี้โดยตรง ลองพิมพ์รหัสวิชา (เช่น INT101, INT120, INT241) หรือเลือกดูคำถามยอดฮิตด้านล่างได้เลยครับ:",
+        chips: TOP_QUESTIONS.slice(0, 3)
       };
     }
 
@@ -178,12 +182,23 @@ window.ITHeroPages = window.ITHeroPages || {};
       send(q, null);
     }
 
+    function sendWelcomeLoop() {
+      const uid = idc.current++;
+      const bid = idc.current++;
+      setMsgs(function (m) {
+        return m.concat([
+          { id: uid, role: "user", text: "กลับไปเมนูเริ่มต้น" },
+          { id: bid, role: "bot", kind: "welcome" }
+        ]);
+      });
+    }
+
     return h(
       Page,
       null,
       h(PageHeader, {
         title: "Autobot",
-        sub: "ศูนย์รวมคำถามยอดฮิตและตัวช่วยนำทางหลักสูตร IT KMUTT"
+        sub: "ศูนย์รวมคำถามยอดฮิตและข้อมูลรายวิชา IT KMUTT"
       }),
       h(
         "div",
@@ -242,7 +257,7 @@ window.ITHeroPages = window.ITHeroPages || {};
                 "p",
                 { className: "mt-0.5 flex items-center gap-1.5 text-[12px] text-mint/90" },
                 h("span", { className: "inline-block h-2 w-2 animate-pulse rounded-full bg-emerald-400" }),
-                "พร้อมตอบคำถามเรื่องการเรียน หลักสูตร และแนะนำหน้าเว็บ"
+                "พิมพ์รหัสวิชา (เช่น INT101) หรือเลือกคำถามที่สงสัยได้เลย"
               )
             )
           ),
@@ -281,7 +296,7 @@ window.ITHeroPages = window.ITHeroPages || {};
                         h(
                           "p",
                           null,
-                          "สวัสดีครับ เลือกหัวข้อที่ต้องการสอบถามด้านล่าง หรือพิมพ์รหัสวิชา/คำถามในช่องแชตได้เลย"
+                          "สวัสดีครับ เลือกหัวข้อที่ต้องการสอบถามด้านล่าง หรือพิมพ์รหัสวิชา (เช่น INT101) / คำถามในช่องแชตได้เลย"
                         ),
                         h(
                           "div",
@@ -307,17 +322,18 @@ window.ITHeroPages = window.ITHeroPages || {};
                         React.Fragment,
                         null,
                         m.intro && h("p", { className: "text-[13px] font-semibold text-ocean" }, m.intro),
-                        h("p", { className: "leading-relaxed" }, m.text),
-                        m.links &&
-                          m.links.length > 0 &&
+                        h("p", { className: "font-medium leading-relaxed" }, m.text),
+                        m.items &&
+                          m.items.length > 0 &&
                           h(
-                            "div",
-                            { className: "flex flex-col gap-2" },
-                            m.links.map(function (l) {
-                              return h(NavCard, { key: l, to: l });
+                            "ul",
+                            { className: "flex flex-col gap-1.5 rounded-xl bg-ice p-3.5 text-[14px] leading-relaxed text-navy/90 border border-line/70" },
+                            m.items.map(function (line, idx) {
+                              return h("li", { key: idx }, line);
                             })
                           ),
                         m.chips &&
+                          m.chips.length > 0 &&
                           h(
                             "div",
                             { className: "flex flex-wrap gap-2" },
@@ -335,7 +351,21 @@ window.ITHeroPages = window.ITHeroPages || {};
                                 c
                               );
                             })
+                          ),
+                        h(
+                          "div",
+                          { className: "border-t border-line pt-2.5" },
+                          h(
+                            "button",
+                            {
+                              type: "button",
+                              onClick: sendWelcomeLoop,
+                              className: "btn-press inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-ocean/40 bg-ice px-3.5 text-[13px] font-semibold text-steel transition-colors hover:border-steel hover:bg-mint/60"
+                            },
+                            h(Icon, { n: "rotateCcw", size: 14 }),
+                            "กลับไปเมนูเริ่มต้น / ถามหัวข้ออื่น"
                           )
+                        )
                       )
                 )
               );
@@ -370,7 +400,7 @@ window.ITHeroPages = window.ITHeroPages || {};
               onKeyDown: function (e) {
                 if (e.key === "Enter") submit();
               },
-              placeholder: "พิมพ์คำถามหรือรหัสวิชา เช่น INT101, เลือกสายอาชีพ, ฝึกงาน, ค่าเทอม...",
+              placeholder: "พิมพ์รหัสวิชา เช่น INT101, INT120 หรือถามเรื่อง Track, ฝึกงาน, ค่าเทอม...",
               "aria-label": "Message to Autobot",
               className: inputCls
             }),
@@ -392,4 +422,3 @@ window.ITHeroPages = window.ITHeroPages || {};
 
   window.ITHeroPages.Autobot = Autobot;
 })();
-

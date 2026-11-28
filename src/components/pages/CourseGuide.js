@@ -217,30 +217,30 @@ window.ITHeroPages = window.ITHeroPages || {};
                 h("div", {
                   className: "bg-steel transition-all duration-500",
                   style: { width: (coreCredits / totalCredits) * 100 + "%" },
-                  title: "IT Core: " + coreCredits + " นก."
+                  title: "IT Core: " + coreCredits + " หน่วยกิต"
                 }),
               trackCredits > 0 &&
                 h("div", {
                   className: "bg-brandOrange transition-all duration-500",
                   style: { width: (trackCredits / totalCredits) * 100 + "%" },
-                  title: "Track Elective: " + trackCredits + " นก."
+                  title: "Track Elective: " + trackCredits + " หน่วยกิต"
                 }),
               genedCredits > 0 &&
                 h("div", {
                   className: "bg-ocean/60 transition-all duration-500",
                   style: { width: (genedCredits / totalCredits) * 100 + "%" },
-                  title: "GenEd / LNG / Free: " + genedCredits + " นก."
+                  title: "GenEd / LNG / Free: " + genedCredits + " หน่วยกิต"
                 })
             ),
             h(
               "div",
               { className: "flex flex-wrap items-center gap-4 text-[12px] text-muted" },
               coreCredits > 0 &&
-                h("span", { className: "inline-flex items-center gap-1.5" }, h("span", { className: "h-2 w-2 rounded-full bg-steel" }), "IT Core (" + coreCredits + " นก.)"),
+                h("span", { className: "inline-flex items-center gap-1.5" }, h("span", { className: "h-2 w-2 rounded-full bg-steel" }), "IT Core (" + coreCredits + " หน่วยกิต)"),
               trackCredits > 0 &&
-                h("span", { className: "inline-flex items-center gap-1.5" }, h("span", { className: "h-2 w-2 rounded-full bg-brandOrange" }), "Track Elective (" + trackCredits + " นก.)"),
+                h("span", { className: "inline-flex items-center gap-1.5" }, h("span", { className: "h-2 w-2 rounded-full bg-brandOrange" }), "Track Elective (" + trackCredits + " หน่วยกิต)"),
               genedCredits > 0 &&
-                h("span", { className: "inline-flex items-center gap-1.5" }, h("span", { className: "h-2 w-2 rounded-full bg-ocean/60" }), "GenEd / ภาษา / เลือกเสรี (" + genedCredits + " นก.)")
+                h("span", { className: "inline-flex items-center gap-1.5" }, h("span", { className: "h-2 w-2 rounded-full bg-ocean/60" }), "GenEd / ภาษา / เลือกเสรี (" + genedCredits + " หน่วยกิต)")
             )
           )
       ),

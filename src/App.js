@@ -5,9 +5,10 @@
 (function () {
   const h = React.createElement;
   const { useState, useRef, useEffect, useCallback } = React;
-  const { cx, usePersistedState, Ctx } = window.ITHeroUtils;
-  const { Navbar, Toast } = window.ITHeroCommon;
-  const { Home, UserModal, CourseGuide, Community, Knowledge, Autobot } = window.ITHeroPages;
+  const { cx, btnPrimary, btnGhost, usePersistedState, Ctx } = window.ITHeroUtils;
+  const { Icon } = window.ITHeroIcons;
+  const { Navbar, Toast, Modal } = window.ITHeroCommon;
+  const { Home, UserModal, CourseGuide, Community, Knowledge, Autobot, Login } = window.ITHeroPages;
   const { DEFAULT_PROFILE, SEED_POSTS, SEED_NOTES } = window.ITHeroData;
 
   const SCREENS = {
@@ -15,15 +16,19 @@
     course: CourseGuide,
     community: Community,
     knowledge: Knowledge,
-    autobot: Autobot
+    autobot: Autobot,
+    login: Login
   };
 
   function Prototype({ mobile }) {
     const [route, setRoute] = useState("home");
+    const [returnRoute, setReturnRoute] = useState(null);
     const [root, setRoot] = useState(null);
     const [userOpen, setUserOpen] = useState(false);
+    const [authPrompt, setAuthPrompt] = useState(null);
 
-    /* เก็บข้อมูลลง localStorage เพื่อให้แก้ไขโปรไฟล์ ตั้งกระทู้ หรือกดเซฟชีทแล้วไม่หายเมื่อรีเฟรช */
+    /* เก็บข้อมูลลง localStorage เพื่อให้แก้ไขโปรไฟล์ ตั้งกระทู้ กดเซฟ หรือสถานะ Login ไม่หายเมื่อรีเฟรช */
+    const [isLoggedIn, setIsLoggedIn] = usePersistedState("ithero_auth_v1", false);
     const [profile, setProfile] = usePersistedState("ithero_profile_v3", DEFAULT_PROFILE);
     const [posts, setPosts] = usePersistedState("ithero_posts_v3", SEED_POSTS);
     const [notes, setNotes] = usePersistedState("ithero_notes_v3", SEED_NOTES);
@@ -54,6 +59,58 @@
       if (scrollRef.current) scrollRef.current.scrollTop = 0;
     }, []);
 
+    const openLogin = useCallback(
+      function (fromRoute) {
+        const back = fromRoute || (route !== "login" ? route : "home");
+        setReturnRoute(back);
+        setAuthPrompt(null);
+        go("login");
+      },
+      [route, go]
+    );
+
+    const login = useCallback(
+      function (email) {
+        if (email) {
+          const uname = email.split("@")[0] || DEFAULT_PROFILE.username;
+          setProfile(function (prev) {
+            return Object.assign({}, prev, { email: email, username: uname });
+          });
+        }
+        setIsLoggedIn(true);
+        setAuthPrompt(null);
+        const dest = returnRoute && returnRoute !== "login" ? returnRoute : "home";
+        setReturnRoute(null);
+        go(dest);
+        toast("เข้าสู่ระบบเรียบร้อยแล้ว ยินดีต้อนรับ!");
+      },
+      [returnRoute, go, setIsLoggedIn, setProfile, toast]
+    );
+
+    const logout = useCallback(
+      function () {
+        setIsLoggedIn(false);
+        setUserOpen(false);
+        toast("ออกจากระบบเรียบร้อยแล้ว");
+      },
+      [setIsLoggedIn, toast]
+    );
+
+    const requireAuth = useCallback(
+      function (reason, actionFn) {
+        if (isLoggedIn) {
+          if (actionFn) actionFn();
+          return true;
+        }
+        setAuthPrompt({
+          reason: reason || "กรุณาเข้าสู่ระบบก่อนใช้งานฟีเจอร์นี้",
+          fromRoute: route
+        });
+        return false;
+      },
+      [isLoggedIn, route]
+    );
+
     const value = {
       mobile: mobile,
       route: route,
@@ -61,6 +118,11 @@
       toast: toast,
       scrollPct: scrollPct,
       root: root,
+      isLoggedIn: isLoggedIn,
+      login: login,
+      logout: logout,
+      openLogin: openLogin,
+      requireAuth: requireAuth,
       profile: profile,
       setProfile: setProfile,
       posts: posts,
@@ -68,6 +130,10 @@
       notes: notes,
       setNotes: setNotes,
       openUser: function () {
+        if (!isLoggedIn) {
+          openLogin(route);
+          return;
+        }
         setUserOpen(true);
       }
     };
@@ -141,6 +207,59 @@
               setUserOpen(false);
             }
           }),
+        authPrompt &&
+          h(
+            Modal,
+            {
+              onClose: function () {
+                setAuthPrompt(null);
+              },
+              title: "ยังไม่ได้เข้าสู่ระบบ",
+              width: 440
+            },
+            h(
+              "div",
+              { className: "flex flex-col items-center gap-4 p-6 text-center" },
+              h(
+                "span",
+                { className: "flex h-14 w-14 items-center justify-center rounded-2xl bg-brandOrangeLight text-brandOrange border border-brandOrangeBorder" },
+                h(Icon, { n: "lock", size: 26 })
+              ),
+              h(
+                "div",
+                { className: "flex flex-col gap-1.5" },
+                h("h2", { className: "t-h3 text-navy" }, "คุณยังไม่ได้เข้าสู่ระบบ"),
+                h("p", { className: "text-[15px] text-muted" }, authPrompt.reason)
+              ),
+              h(
+                "div",
+                { className: "mt-1 flex w-full flex-col-reverse gap-2.5 sm:flex-row sm:justify-end" },
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    className: cx(btnGhost, "w-full sm:w-auto"),
+                    onClick: function () {
+                      setAuthPrompt(null);
+                    }
+                  },
+                  "ไว้ทีหลัง"
+                ),
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    className: "btn-press cta-sheen inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-brandOrange px-5 text-[15px] font-semibold text-white shadow-sm hover:opacity-95 sm:w-auto",
+                    onClick: function () {
+                      openLogin(authPrompt.fromRoute);
+                    }
+                  },
+                  h(Icon, { n: "login", size: 17 }),
+                  "ไปหน้าเข้าสู่ระบบ"
+                )
+              )
+            )
+          ),
         toastMsg && h(Toast, { msg: toastMsg })
       )
     );
@@ -225,6 +344,7 @@
 
     function resetDemoData() {
       try {
+        window.localStorage.removeItem("ithero_auth_v1");
         window.localStorage.removeItem("ithero_profile_v3");
         window.localStorage.removeItem("ithero_posts_v3");
         window.localStorage.removeItem("ithero_notes_v3");

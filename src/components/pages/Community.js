@@ -13,7 +13,9 @@ window.ITHeroPages = window.ITHeroPages || {};
   const { Avatar, Tag, Empty, Modal, ModalHeader, Confirm, Page, PageHeader } = window.ITHeroCommon;
   const { ME, SUGGEST_TAGS } = window.ITHeroData;
 
-  function ActionBar({ p, onLike, onComment, onShare, onSave }) {
+  function ActionBar({ p, isLoggedIn, onLike, onComment, onShare, onSave }) {
+    const isLiked = isLoggedIn && !!p.liked;
+    const isSaved = isLoggedIn && !!p.saved;
     return h(
       "div",
       { className: "flex flex-wrap items-center gap-1" },
@@ -21,18 +23,18 @@ window.ITHeroPages = window.ITHeroPages || {};
         "button",
         {
           type: "button",
-          "aria-pressed": !!p.liked,
+          "aria-pressed": isLiked,
           onClick: onLike,
           className: cx(
             "btn-press inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 text-[14px] font-medium transition-colors",
-            p.liked ? "like-burst bg-mint text-steel" : "text-muted hover:bg-ice hover:text-navy"
+            isLiked ? "like-burst bg-mint text-steel" : "text-muted hover:bg-ice hover:text-navy"
           )
         },
         h(Icon, {
           n: "heart",
           size: 18,
-          fill: p.liked ? "currentColor" : "none",
-          className: p.liked ? "anim-pop" : ""
+          fill: isLiked ? "currentColor" : "none",
+          className: isLiked ? "anim-pop" : ""
         }),
         h("span", { className: "font-mono" }, p.likes)
       ),
@@ -61,26 +63,27 @@ window.ITHeroPages = window.ITHeroPages || {};
         "button",
         {
           type: "button",
-          "aria-pressed": !!p.saved,
+          "aria-pressed": isSaved,
           onClick: onSave,
-          "aria-label": p.saved ? "Unsave post" : "Save post",
+          "aria-label": isSaved ? "Unsave post" : "Save post",
           className: cx(
             "btn-press ml-auto inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full",
-            p.saved ? "text-steel" : "text-muted hover:bg-ice hover:text-navy"
+            isSaved ? "text-steel bg-mint/50" : "text-muted hover:bg-ice hover:text-navy"
           )
         },
         h(Icon, {
           n: "bookmark",
           size: 18,
-          fill: p.saved ? "currentColor" : "none",
-          className: p.saved ? "anim-pop" : ""
+          fill: isSaved ? "currentColor" : "none",
+          className: isSaved ? "anim-pop" : ""
         })
       )
     );
   }
 
   function PostCard({ p, index, onOpen, onLike, onShare, onSave, onDelete }) {
-    const mine = p.author === ME;
+    const { isLoggedIn } = useApp();
+    const mine = isLoggedIn && p.author === ME;
     return h(
       "article",
       {
@@ -143,6 +146,7 @@ window.ITHeroPages = window.ITHeroPages || {};
         { className: "border-t border-line pt-2" },
         h(ActionBar, {
           p: p,
+          isLoggedIn: isLoggedIn,
           onLike: onLike,
           onComment: onOpen,
           onShare: onShare,
@@ -153,9 +157,11 @@ window.ITHeroPages = window.ITHeroPages || {};
   }
 
   function CommentItem({ c, parentId, isReply, onLike, replyingTo, setReplyingTo, onReply }) {
+    const { isLoggedIn, requireAuth } = useApp();
     const [text, setText] = useState("");
     const authorName = c.author || c.user || "Student";
-    const active = replyingTo === c.id;
+    const active = isLoggedIn && replyingTo === c.id;
+    const isCommentLiked = isLoggedIn && !!c.liked;
 
     function submit() {
       if (!text.trim()) return;
@@ -189,16 +195,16 @@ window.ITHeroPages = window.ITHeroPages || {};
             "button",
             {
               type: "button",
-              "aria-pressed": !!c.liked,
+              "aria-pressed": isCommentLiked,
               onClick: function () {
                 onLike(c.id);
               },
               className: cx(
                 "btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-muted hover:bg-ice hover:text-navy",
-                c.liked && "!text-steel"
+                isCommentLiked && "!text-steel"
               )
             },
-            h(Icon, { n: "heart", size: 15, fill: c.liked ? "currentColor" : "none" }),
+            h(Icon, { n: "heart", size: 15, fill: isCommentLiked ? "currentColor" : "none" }),
             " Like ",
             h("span", { className: "font-mono" }, c.likes)
           ),
@@ -207,7 +213,9 @@ window.ITHeroPages = window.ITHeroPages || {};
             {
               type: "button",
               onClick: function () {
-                setReplyingTo(active ? null : c.id);
+                requireAuth("กรุณาเข้าสู่ระบบก่อนจึงจะสามารถตอบกลับความคิดเห็นได้", function () {
+                  setReplyingTo(active ? null : c.id);
+                });
               },
               className: "btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-muted hover:bg-ice hover:text-navy"
             },
@@ -257,6 +265,7 @@ window.ITHeroPages = window.ITHeroPages || {};
   }
 
   function PostPreview({ postId, posts, setPosts, onClose, onShare }) {
+    const { isLoggedIn, requireAuth, toast } = useApp();
     const p = posts.find(function (x) {
       return x.id === postId;
     });
@@ -274,67 +283,79 @@ window.ITHeroPages = window.ITHeroPages || {};
     }
 
     function likePost() {
-      patch(function (x) {
-        return Object.assign({}, x, { liked: !x.liked, likes: x.likes + (x.liked ? -1 : 1) });
+      requireAuth("กรุณาเข้าสู่ระบบก่อนจึงจะสามารถกดถูกใจกระทู้ได้", function () {
+        patch(function (x) {
+          return Object.assign({}, x, { liked: !x.liked, likes: x.likes + (x.liked ? -1 : 1) });
+        });
       });
     }
 
     function savePost() {
-      patch(function (x) {
-        return Object.assign({}, x, { saved: !x.saved });
+      requireAuth("กรุณาเข้าสู่ระบบก่อนจึงจะสามารถบันทึกกระทู้ได้", function () {
+        const nextSaved = !p.saved;
+        patch(function (x) {
+          return Object.assign({}, x, { saved: !x.saved });
+        });
+        toast(nextSaved ? "บันทึกกระทู้ไว้แล้ว (ดูได้ที่ปุ่ม ที่บันทึกไว้)" : "ยกเลิกการบันทึกกระทู้แล้ว");
       });
     }
 
     function likeComment(cid) {
-      patch(function (x) {
-        function flip(o) {
-          return Object.assign({}, o, { liked: !o.liked, likes: o.likes + (o.liked ? -1 : 1) });
-        }
-        return Object.assign({}, x, {
-          comments: (x.comments || []).map(function (c) {
-            if (c.id === cid) return flip(c);
-            return Object.assign({}, c, {
-              replies: (c.replies || []).map(function (r) {
-                return r.id === cid ? flip(r) : r;
-              })
-            });
-          })
+      requireAuth("กรุณาเข้าสู่ระบบก่อนจึงจะสามารถกดถูกใจความคิดเห็นได้", function () {
+        patch(function (x) {
+          function flip(o) {
+            return Object.assign({}, o, { liked: !o.liked, likes: o.likes + (o.liked ? -1 : 1) });
+          }
+          return Object.assign({}, x, {
+            comments: (x.comments || []).map(function (c) {
+              if (c.id === cid) return flip(c);
+              return Object.assign({}, c, {
+                replies: (c.replies || []).map(function (r) {
+                  return r.id === cid ? flip(r) : r;
+                })
+              });
+            })
+          });
         });
       });
     }
 
     function addComment() {
       if (!text.trim()) return;
-      patch(function (x) {
-        const nextComment = {
-          id: "c" + Date.now(),
-          author: ME,
-          mins: 0,
-          likes: 0,
-          liked: false,
-          text: text.trim(),
-          replies: []
-        };
-        return Object.assign({}, x, { comments: [nextComment].concat(x.comments || []) });
+      requireAuth("กรุณาเข้าสู่ระบบก่อนจึงจะสามารถแสดงความคิดเห็นได้", function () {
+        patch(function (x) {
+          const nextComment = {
+            id: "c" + Date.now(),
+            author: ME,
+            mins: 0,
+            likes: 0,
+            liked: false,
+            text: text.trim(),
+            replies: []
+          };
+          return Object.assign({}, x, { comments: [nextComment].concat(x.comments || []) });
+        });
+        setText("");
       });
-      setText("");
     }
 
     function addReply(parentId, t, toName) {
-      patch(function (x) {
-        return Object.assign({}, x, {
-          comments: (x.comments || []).map(function (c) {
-            if (c.id !== parentId) return c;
-            const nextReply = {
-              id: "r" + Date.now(),
-              author: ME,
-              mins: 0,
-              likes: 0,
-              liked: false,
-              text: "@" + toName + " " + t
-            };
-            return Object.assign({}, c, { replies: (c.replies || []).concat([nextReply]) });
-          })
+      requireAuth("กรุณาเข้าสู่ระบบก่อนจึงจะสามารถตอบกลับความคิดเห็นได้", function () {
+        patch(function (x) {
+          return Object.assign({}, x, {
+            comments: (x.comments || []).map(function (c) {
+              if (c.id !== parentId) return c;
+              const nextReply = {
+                id: "r" + Date.now(),
+                author: ME,
+                mins: 0,
+                likes: 0,
+                liked: false,
+                text: "@" + toName + " " + t
+              };
+              return Object.assign({}, c, { replies: (c.replies || []).concat([nextReply]) });
+            })
+          });
         });
       });
     }
@@ -379,6 +400,7 @@ window.ITHeroPages = window.ITHeroPages || {};
           { className: "mt-4 border-y border-line py-1.5" },
           h(ActionBar, {
             p: p,
+            isLoggedIn: isLoggedIn,
             onLike: likePost,
             onComment: function () {
               const el = document.getElementById("cmt-input");
@@ -537,7 +559,8 @@ window.ITHeroPages = window.ITHeroPages || {};
   }
 
   function Community() {
-    const { mobile, toast, posts, setPosts } = useApp();
+    const { mobile, toast, posts, setPosts, isLoggedIn, requireAuth, openLogin } = useApp();
+    const [tab, setTab] = useState("all");
     const [sort, setSort] = useState("recent");
     const [q, setQ] = useState("");
     const [tagSel, setTagSel] = useState([]);
@@ -560,6 +583,15 @@ window.ITHeroPages = window.ITHeroPages || {};
       [tagMenu]
     );
 
+    const savedCount = useMemo(
+      function () {
+        return posts.filter(function (p) {
+          return p.saved;
+        }).length;
+      },
+      [posts]
+    );
+
     const allTags = useMemo(
       function () {
         return Array.from(
@@ -577,19 +609,20 @@ window.ITHeroPages = window.ITHeroPages || {};
       function () {
         const s = q.trim().toLowerCase();
         const filtered = posts.filter(function (p) {
+          const matchTab = tab !== "saved" || (isLoggedIn && !!p.saved);
           const matchQ = !s || (p.title + " " + (p.body || "")).toLowerCase().includes(s);
           const matchTag =
             !tagSel.length ||
             tagSel.some(function (t) {
               return (p.tags || []).includes(t);
             });
-          return matchQ && matchTag;
+          return matchTab && matchQ && matchTag;
         });
         return filtered.slice().sort(function (a, b) {
           return sort === "liked" ? b.likes - a.likes || a.mins - b.mins : a.mins - b.mins;
         });
       },
-      [posts, q, tagSel, sort]
+      [posts, tab, isLoggedIn, q, tagSel, sort]
     );
 
     function patch(id, fn) {
@@ -659,13 +692,68 @@ window.ITHeroPages = window.ITHeroPages || {};
             type: "button",
             className: btnPrimary,
             onClick: function () {
-              setNewOpen(true);
+              requireAuth("กรุณาเข้าสู่ระบบก่อนจึงจะสามารถตั้งกระทู้คำถามใหม่ได้", function () {
+                setNewOpen(true);
+              });
             }
           },
           h(Icon, { n: "plus", size: 18 }),
           "New Post"
         )
       }),
+
+      /* View Switcher: กระทู้ทั้งหมด vs โพสต์ที่บันทึกไว้ (Saved Posts) */
+      h(
+        "div",
+        { className: "mb-4 flex flex-wrap items-center gap-2", role: "tablist" },
+        h(
+          "button",
+          {
+            type: "button",
+            role: "tab",
+            "aria-selected": tab === "all",
+            onClick: function () {
+              setTab("all");
+            },
+            className: cx(
+              btnBase,
+              "!px-4",
+              tab === "all" ? "bg-steel text-white shadow-sm" : "border border-line bg-white text-navy hover:border-ocean"
+            )
+          },
+          h(Icon, { n: "users", size: 16 }),
+          "กระทู้ทั้งหมด"
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            role: "tab",
+            "aria-selected": tab === "saved",
+            onClick: function () {
+              setTab("saved");
+            },
+            className: cx(
+              btnBase,
+              "!px-4",
+              tab === "saved" ? "bg-steel text-white shadow-sm" : "border border-line bg-white text-navy hover:border-ocean"
+            )
+          },
+          h(Icon, { n: "bookmark", size: 16, fill: tab === "saved" ? "currentColor" : "none" }),
+          "โพสต์ที่บันทึกไว้",
+          isLoggedIn &&
+            h(
+              "span",
+              {
+                className: cx(
+                  "rounded-full px-2 py-0.5 font-mono text-[12px] font-semibold",
+                  tab === "saved" ? "bg-white/20 text-white" : "bg-mint text-navy"
+                )
+              },
+              savedCount
+            )
+        )
+      ),
 
       /* Search & Tag Filter Bar */
       h(
@@ -786,58 +874,85 @@ window.ITHeroPages = window.ITHeroPages || {};
       ),
 
       /* Post Feed */
-      shown.length === 0
+      tab === "saved" && !isLoggedIn
         ? h(Empty, {
-            icon: "users",
-            title: "ไม่พบกระทู้ที่ตรงกับการค้นหา",
-            sub: "ลองเปลี่ยนคำค้นหา ล้างตัวกรองแท็ก หรือตั้งกระทู้ถามคำถามใหม่ได้เลย",
+            icon: "lock",
+            title: "เข้าสู่ระบบเพื่อดูโพสต์ที่บันทึกไว้",
+            sub: "กรุณาเข้าสู่ระบบบัญชี IT Hero ก่อน จึงจะสามารถดูรายการกระทู้ที่คุณกด Bookmark เก็บไว้ได้",
             action: h(
               "button",
               {
                 type: "button",
-                className: btnPrimary,
+                className: "btn-press cta-sheen inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brandOrange px-5 text-[15px] font-semibold text-white shadow-sm hover:opacity-95",
                 onClick: function () {
-                  setQ("");
-                  setTagSel([]);
+                  openLogin("community");
                 }
               },
-              "ล้างการค้นหา"
+              h(Icon, { n: "login", size: 17 }),
+              "ไปหน้าเข้าสู่ระบบ"
             )
           })
-        : h(
-            "div",
-            { key: sort + "-" + tagSel.join(","), className: "flex flex-col gap-4" },
-            shown.map(function (p, idx) {
-              return h(PostCard, {
-                key: p.id,
-                p: p,
-                index: idx,
-                onOpen: function () {
-                  setPreviewId(p.id);
+        : shown.length === 0
+          ? h(Empty, {
+              icon: tab === "saved" ? "bookmark" : "users",
+              title: tab === "saved" ? "ยังไม่มีโพสต์ที่บันทึกไว้" : "ไม่พบกระทู้ที่ตรงกับการค้นหา",
+              sub:
+                tab === "saved"
+                  ? "กดไอคอน Bookmark ที่มุมขวาล่างของกระทู้ที่สนใจ เพื่อเก็บไว้อ่านย้อนหลังในหน้านี้ได้เลย"
+                  : "ลองเปลี่ยนคำค้นหา ล้างตัวกรองแท็ก หรือตั้งกระทู้ถามคำถามใหม่ได้เลย",
+              action: h(
+                "button",
+                {
+                  type: "button",
+                  className: btnPrimary,
+                  onClick: function () {
+                    setQ("");
+                    setTagSel([]);
+                    if (tab === "saved") setTab("all");
+                  }
                 },
-                onLike: function () {
-                  patch(p.id, function (x) {
-                    return Object.assign({}, x, {
-                      liked: !x.liked,
-                      likes: x.likes + (x.liked ? -1 : 1)
-                    });
-                  });
-                },
-                onShare: function () {
-                  share(p.id);
-                },
-                onSave: function () {
-                  patch(p.id, function (x) {
-                    return Object.assign({}, x, { saved: !x.saved });
-                  });
-                  toast(p.saved ? "ยกเลิกการบันทึกกระทู้แล้ว" : "บันทึกกระทู้ไว้แล้ว");
-                },
-                onDelete: function () {
-                  setDelId(p.id);
-                }
-              });
+                tab === "saved" ? "ดูกระทู้ทั้งหมด" : "ล้างการค้นหา"
+              )
             })
-          ),
+          : h(
+              "div",
+              { key: tab + "-" + sort + "-" + tagSel.join(","), className: "flex flex-col gap-4" },
+              shown.map(function (p, idx) {
+                return h(PostCard, {
+                  key: p.id,
+                  p: p,
+                  index: idx,
+                  onOpen: function () {
+                    setPreviewId(p.id);
+                  },
+                  onLike: function () {
+                    requireAuth("กรุณาเข้าสู่ระบบก่อนจึงจะสามารถกดถูกใจกระทู้ได้", function () {
+                      patch(p.id, function (x) {
+                        return Object.assign({}, x, {
+                          liked: !x.liked,
+                          likes: x.likes + (x.liked ? -1 : 1)
+                        });
+                      });
+                    });
+                  },
+                  onShare: function () {
+                    share(p.id);
+                  },
+                  onSave: function () {
+                    requireAuth("กรุณาเข้าสู่ระบบก่อนจึงจะสามารถบันทึกกระทู้ได้", function () {
+                      const nextSaved = !p.saved;
+                      patch(p.id, function (x) {
+                        return Object.assign({}, x, { saved: !x.saved });
+                      });
+                      toast(nextSaved ? "บันทึกกระทู้ไว้แล้ว (ดูได้ที่แท็บ โพสต์ที่บันทึกไว้)" : "ยกเลิกการบันทึกกระทู้แล้ว");
+                    });
+                  },
+                  onDelete: function () {
+                    setDelId(p.id);
+                  }
+                });
+              })
+            ),
 
       newOpen &&
         h(NewPostModal, {

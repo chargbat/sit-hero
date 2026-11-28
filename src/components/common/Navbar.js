@@ -21,7 +21,7 @@ window.ITHeroCommon = window.ITHeroCommon || {};
   ];
 
   function Navbar() {
-    const { mobile, go, route, openUser, scrollPct } = useApp();
+    const { mobile, go, route, openUser, scrollPct, isLoggedIn, openLogin } = useApp();
     const [open, setOpen] = useState(false);
     const navRefs = useRef({});
     const [pill, setPill] = useState({ left: 0, width: 0, ready: false });
@@ -30,7 +30,12 @@ window.ITHeroCommon = window.ITHeroCommon || {};
       function () {
         if (mobile) return void 0;
         const el = navRefs.current[route];
-        if (!el) return void 0;
+        if (!el) {
+          setPill(function (prev) {
+            return prev.ready ? { left: 0, width: 0, ready: false } : prev;
+          });
+          return void 0;
+        }
         function measure() {
           setPill({ left: el.offsetLeft, width: el.offsetWidth, ready: true });
         }
@@ -73,16 +78,34 @@ window.ITHeroCommon = window.ITHeroCommon || {};
       )
     );
 
-    const avatarBtn = h(
-      "button",
-      {
-        type: "button",
-        onClick: openUser,
-        "aria-label": "Open your profile",
-        className: "btn-press flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full ring-2 ring-ocean/70 hover:ring-mint"
-      },
-      h(ProfilePhoto, { size: 40 })
-    );
+    const avatarBtn = isLoggedIn
+      ? h(
+          "button",
+          {
+            type: "button",
+            onClick: openUser,
+            "aria-label": "Open your profile",
+            className: "btn-press flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full ring-2 ring-ocean/70 hover:ring-mint"
+          },
+          h(ProfilePhoto, { size: 40 })
+        )
+      : h(
+          "button",
+          {
+            type: "button",
+            onClick: function () {
+              setOpen(false);
+              openLogin(route);
+            },
+            className: cx(
+              "btn-press cta-sheen inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-brandOrange font-semibold text-white shadow-sm ring-2 ring-brandOrange/40 transition-all hover:opacity-95 hover:shadow-md",
+              mobile ? "px-3.5 text-[13px]" : "px-4 text-[14px]",
+              route === "login" && "ring-white"
+            )
+          },
+          h(Icon, { n: "login", size: mobile ? 16 : 17 }),
+          "เข้าสู่ระบบ"
+        );
 
     if (mobile) {
       return h(

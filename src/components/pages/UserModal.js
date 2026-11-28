@@ -53,7 +53,7 @@ window.ITHeroPages = window.ITHeroPages || {};
   }
 
   function UserModal({ onClose }) {
-    const { mobile, profile, setProfile, toast } = useApp();
+    const { mobile, profile, setProfile, toast, logout } = useApp();
     const [edit, setEdit] = useState(false);
     const [d, setD] = useState(profile);
 
@@ -166,6 +166,16 @@ window.ITHeroPages = window.ITHeroPages || {};
                     "button",
                     { type: "button", className: cx(btnPrimary, "mt-1 w-full"), onClick: startEdit },
                     "Edit profile"
+                  ),
+                  h(
+                    "button",
+                    {
+                      type: "button",
+                      onClick: logout,
+                      className: cx(btnGhost, "w-full !border-danger/30 !text-danger hover:!bg-danger/10")
+                    },
+                    h(Icon, { n: "logout", size: 17 }),
+                    "ออกจากระบบ"
                   )
                 )
           )

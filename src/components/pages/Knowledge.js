@@ -14,7 +14,9 @@ window.ITHeroPages = window.ITHeroPages || {};
   const { ME } = window.ITHeroData;
 
   function NoteCard({ n, index, onOpen, onToggleSave, onDelete }) {
-    const mine = n.by === ME;
+    const { isLoggedIn } = useApp();
+    const mine = isLoggedIn && n.by === ME;
+    const isSaved = isLoggedIn && !!n.saved;
     const yearAccent =
       n.year === 1
         ? n.term === 1
@@ -66,19 +68,19 @@ window.ITHeroPages = window.ITHeroPages || {};
               "button",
               {
                 type: "button",
-                "aria-pressed": !!n.saved,
+                "aria-pressed": isSaved,
                 onClick: onToggleSave,
-                "aria-label": n.saved ? "Remove from My Saved" : "Save note",
+                "aria-label": isSaved ? "Remove from My Saved" : "Save note",
                 className: cx(
                   iconBtn,
-                  n.saved ? "!text-steel bg-mint/50" : "text-muted hover:text-navy"
+                  isSaved ? "!text-steel bg-mint/50" : "text-muted hover:text-navy"
                 )
               },
               h(Icon, {
                 n: "bookmark",
                 size: 19,
-                fill: n.saved ? "currentColor" : "none",
-                className: n.saved ? "anim-pop" : ""
+                fill: isSaved ? "currentColor" : "none",
+                className: isSaved ? "anim-pop" : ""
               })
             )
           )
@@ -436,7 +438,7 @@ window.ITHeroPages = window.ITHeroPages || {};
   }
 
   function Knowledge() {
-    const { mobile, toast, notes, setNotes } = useApp();
+    const { mobile, toast, notes, setNotes, isLoggedIn, requireAuth, openLogin } = useApp();
     const [tab, setTab] = useState("browse");
     const [year, setYear] = useState("");
     const [term, setTerm] = useState("");
@@ -512,17 +514,19 @@ window.ITHeroPages = window.ITHeroPages || {};
     );
 
     function toggleSave(id) {
-      const target = notes.find(function (x) {
-        return x.id === id;
-      });
-      setNotes(function (ns) {
-        return ns.map(function (x) {
-          return x.id === id ? Object.assign({}, x, { saved: !x.saved }) : x;
+      requireAuth("กรุณาเข้าสู่ระบบก่อนจึงจะสามารถบันทึกชีทสรุปเข้าโฟลเดอร์ได้", function () {
+        const target = notes.find(function (x) {
+          return x.id === id;
         });
+        setNotes(function (ns) {
+          return ns.map(function (x) {
+            return x.id === id ? Object.assign({}, x, { saved: !x.saved }) : x;
+          });
+        });
+        if (target) {
+          toast(target.saved ? "นำออกจากที่บันทึกไว้แล้ว" : "บันทึกเข้าโฟลเดอร์ " + target.code + " แล้ว");
+        }
       });
-      if (target) {
-        toast(target.saved ? "นำออกจากที่บันทึกไว้แล้ว" : "บันทึกเข้าโฟลเดอร์ " + target.code + " แล้ว");
-      }
     }
 
     function removeFolder(code) {
@@ -613,7 +617,9 @@ window.ITHeroPages = window.ITHeroPages || {};
             type: "button",
             className: btnPrimary,
             onClick: function () {
-              setShareOpen(true);
+              requireAuth("กรุณาเข้าสู่ระบบก่อนจึงจะสามารถแชร์ชีทสรุปได้", function () {
+                setShareOpen(true);
+              });
             }
           },
           h(Icon, { n: "upload", size: 18 }),
@@ -739,7 +745,9 @@ window.ITHeroPages = window.ITHeroPages || {};
                     type: "button",
                     className: btnPrimary,
                     onClick: function () {
-                      setShareOpen(true);
+                      requireAuth("กรุณาเข้าสู่ระบบก่อนจึงจะสามารถแชร์ชีทสรุปได้", function () {
+                        setShareOpen(true);
+                      });
                     }
                   },
                   "Share Notes"
@@ -747,7 +755,27 @@ window.ITHeroPages = window.ITHeroPages || {};
               )
             })),
 
+      tab === "saved" && !isLoggedIn &&
+        h(Empty, {
+          icon: "lock",
+          title: "เข้าสู่ระบบเพื่อดูชีทสรุปที่บันทึกไว้",
+          sub: "กรุณาเข้าสู่ระบบบัญชี IT Hero ก่อน จึงจะสามารถจัดการและเปิดดูโฟลเดอร์ชีทสรุปที่คุณบันทึกไว้ได้",
+          action: h(
+            "button",
+            {
+              type: "button",
+              className: "btn-press cta-sheen inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brandOrange px-5 text-[15px] font-semibold text-white shadow-sm hover:opacity-95",
+              onClick: function () {
+                openLogin("knowledge");
+              }
+            },
+            h(Icon, { n: "login", size: 17 }),
+            "ไปหน้าเข้าสู่ระบบ"
+          )
+        }),
+
       tab === "saved" &&
+        isLoggedIn &&
         !folder &&
         (folders.length
           ? h(
@@ -791,6 +819,7 @@ window.ITHeroPages = window.ITHeroPages || {};
             })),
 
       tab === "saved" &&
+        isLoggedIn &&
         folder &&
         (inFolder.length
           ? renderCards(inFolder)

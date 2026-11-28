@@ -105,10 +105,10 @@ window.ITHeroPages = window.ITHeroPages || {};
               { className: cx("mt-4 text-muted leading-relaxed", !mobile && "max-w-[700px]") },
               "เช็กรายวิชาจริงตามหลักสูตร วท.บ. เทคโนโลยีสารสนเทศ มจธ. เปรียบเทียบวิชาเลือกทั้ง 9 สายอาชีพ อ่านชีทสรุปจากรุ่นพี่ และถาม-ตอบข้อสงสัยก่อนลงทะเบียนได้ทันที"
             ),
-            /* Clean Typographic Stat Strip (No Pill Spam) + Quick Action */
+            /* Clean Typographic Stat Strip + Z-Pattern Primary CTA */
             h(
               "div",
-              { className: "mt-6 flex flex-wrap items-center gap-y-4 border-t border-line/80 pt-5" },
+              { className: cx("mt-6 flex flex-wrap items-center gap-y-4 border-t border-line/80 pt-5", !mobile && "gap-x-6") },
               h(
                 "div",
                 { className: cx("flex flex-wrap items-center", mobile ? "w-full justify-between gap-3" : "gap-5") },
@@ -116,7 +116,7 @@ window.ITHeroPages = window.ITHeroPages || {};
                   [128, "", "หน่วยกิตรวม"],
                   [9, "", "สายอาชีพ"],
                   [null, "ปี 2/2", "เริ่มเลือกสาย"],
-                  [6, " นก.", "สหกิจศึกษา"]
+                  [6, " หน่วยกิต", "สหกิจศึกษา"]
                 ].map(function ([num, suffix, lbl], idx) {
                   return h(
                     "div",
@@ -144,7 +144,7 @@ window.ITHeroPages = window.ITHeroPages || {};
                   onClick: function () { go("course"); },
                   className: cx(
                     "btn-press cta-sheen min-h-[44px] rounded-xl bg-brandOrange px-5 py-2.5 text-[14px] font-semibold text-white shadow-sm transition-all hover:shadow-md hover:opacity-95 flex items-center justify-center gap-2",
-                    mobile ? "w-full mt-1" : "ml-auto"
+                    mobile && "w-full mt-1"
                   )
                 },
                 "เริ่มดูแผนการเรียน ",
