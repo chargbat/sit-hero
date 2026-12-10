@@ -8,10 +8,18 @@ window.ITHeroPages = window.ITHeroPages || {};
 (function () {
   const h = React.createElement;
   const { useState, useMemo, useEffect } = React;
-  const { cx, timeAgo, countComments, btnBase, btnPrimary, btnGhost, iconBtn, inputCls, useApp } = window.ITHeroUtils;
+  const { cx, timeAgo, countComments, btnBase, btnPrimary, btnGhost, btnDanger, iconBtn, inputCls, useApp } = window.ITHeroUtils;
   const { Icon } = window.ITHeroIcons;
   const { Avatar, Tag, Empty, Modal, ModalHeader, Confirm, Page, PageHeader } = window.ITHeroCommon;
   const { ME, SUGGEST_TAGS } = window.ITHeroData;
+
+  const REPORT_REASONS = [
+    "สแปมหรือโฆษณาชวนเชื่อ",
+    "เนื้อหาไม่เหมาะสม / ใช้คำหยาบคาย",
+    "ข้อมูลผิดพลาดเกี่ยวกับรายวิชาหรือหลักสูตร",
+    "คุกคามหรือละเมิดสิทธิส่วนบุคคล",
+    "อื่นๆ"
+  ];
 
   function ActionBar({ p, isLoggedIn, onLike, onComment, onShare, onSave }) {
     const isLiked = isLoggedIn && !!p.liked;
@@ -81,14 +89,16 @@ window.ITHeroPages = window.ITHeroPages || {};
     );
   }
 
-  function PostCard({ p, index, onOpen, onLike, onShare, onSave, onDelete }) {
+  function PostCard({ p, index, menuOpen, setMenuOpen, onOpen, onLike, onShare, onSave, onReport, onDelete }) {
     const { isLoggedIn } = useApp();
     const mine = isLoggedIn && p.author === ME;
+    const isReported = isLoggedIn && !!p.reported;
     return h(
       "article",
       {
         className: cx(
-          "anim-fade-up hover-lift flex flex-col gap-3 rounded-xl border border-line bg-white p-5 transition-colors hover:border-ocean",
+          "anim-fade-up hover-lift relative flex flex-col gap-3 rounded-xl border border-line bg-white p-5 transition-colors hover:border-ocean",
+          menuOpen && "z-20",
           "stagger-" + ((index % 6) + 1)
         )
       },
@@ -116,17 +126,79 @@ window.ITHeroPages = window.ITHeroPages || {};
             h("p", { className: "text-[13px] text-muted" }, timeAgo(p.mins))
           )
         ),
-        mine &&
+        h(
+          "div",
+          {
+            className: "relative flex items-center gap-1.5 shrink-0",
+            onClick: function (e) {
+              e.stopPropagation();
+            }
+          },
+          isReported &&
+            h(
+              "span",
+              {
+                className: "inline-flex items-center gap-1 rounded-full border border-brandOrangeBorder bg-brandOrangeLight px-2.5 py-0.5 text-[12px] font-medium text-brandOrange"
+              },
+              h(Icon, { n: "flag", size: 12 }),
+              "รายงานแล้ว"
+            ),
           h(
             "button",
             {
               type: "button",
-              onClick: onDelete,
-              "aria-label": "Delete your post",
-              className: cx(iconBtn, "!text-danger hover:!bg-danger/10")
+              onClick: function () {
+                setMenuOpen(menuOpen ? null : p.id);
+              },
+              "aria-label": "Post options",
+              "aria-expanded": !!menuOpen,
+              className: iconBtn
             },
-            h(Icon, { n: "trash", size: 18 })
-          )
+            h(Icon, { n: "more", size: 18 })
+          ),
+          menuOpen &&
+            h(
+              "div",
+              {
+                role: "menu",
+                className: "anim-accordion absolute right-0 top-full z-30 mt-1 w-48 rounded-xl border border-line bg-white p-1.5 shadow-xl"
+              },
+              h(
+                "button",
+                {
+                  type: "button",
+                  role: "menuitem",
+                  onClick: function () {
+                    setMenuOpen(null);
+                    onReport();
+                  },
+                  className: cx(
+                    "flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] font-medium transition-colors",
+                    isReported
+                      ? "text-muted hover:bg-ice"
+                      : "text-navy hover:bg-brandOrangeLight hover:text-brandOrange"
+                  )
+                },
+                h(Icon, { n: "flag", size: 15, className: isReported ? "text-muted" : "text-brandOrange" }),
+                isReported ? "รายงานโพสต์นี้แล้ว" : "รายงานโพสต์นี้"
+              ),
+              mine &&
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    role: "menuitem",
+                    onClick: function () {
+                      setMenuOpen(null);
+                      onDelete();
+                    },
+                    className: "mt-0.5 flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-danger hover:bg-danger/10"
+                  },
+                  h(Icon, { n: "trash", size: 15 }),
+                  "ลบกระทู้"
+                )
+            )
+        )
       ),
       h(
         "button",
@@ -264,7 +336,7 @@ window.ITHeroPages = window.ITHeroPages || {};
     );
   }
 
-  function PostPreview({ postId, posts, setPosts, onClose, onShare }) {
+  function PostPreview({ postId, posts, setPosts, onClose, onShare, onReport }) {
     const { isLoggedIn, requireAuth, toast } = useApp();
     const p = posts.find(function (x) {
       return x.id === postId;
@@ -273,6 +345,7 @@ window.ITHeroPages = window.ITHeroPages || {};
     const [replyingTo, setReplyingTo] = useState(null);
 
     if (!p) return null;
+    const isReported = isLoggedIn && !!p.reported;
 
     function patch(fn) {
       setPosts(function (ps) {
@@ -378,9 +451,31 @@ window.ITHeroPages = window.ITHeroPages || {};
           )
         ),
         h(
-          "button",
-          { type: "button", onClick: onClose, "aria-label": "Close", className: iconBtn },
-          h(Icon, { n: "x", size: 22 })
+          "div",
+          { className: "flex items-center gap-1" },
+          h(
+            "button",
+            {
+              type: "button",
+              onClick: function () {
+                onReport(p);
+              },
+              "aria-label": isReported ? "Reported post" : "Report post",
+              className: cx(
+                "btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 text-[13px] font-medium transition-colors",
+                isReported
+                  ? "bg-brandOrangeLight text-brandOrange"
+                  : "text-muted hover:bg-brandOrangeLight hover:text-brandOrange"
+              )
+            },
+            h(Icon, { n: "flag", size: 16 }),
+            isReported ? "รายงานแล้ว" : "รายงาน"
+          ),
+          h(
+            "button",
+            { type: "button", onClick: onClose, "aria-label": "Close", className: iconBtn },
+            h(Icon, { n: "x", size: 22 })
+          )
         )
       ),
       h(
@@ -558,6 +653,100 @@ window.ITHeroPages = window.ITHeroPages || {};
     );
   }
 
+  function ReportModal({ post, onClose, onSubmit }) {
+    const [reason, setReason] = useState("");
+    const [detail, setDetail] = useState("");
+    const [err, setErr] = useState("");
+
+    function submit() {
+      if (!reason) {
+        setErr("กรุณาเลือกเหตุผลในการรายงานโพสต์นี้");
+        return;
+      }
+      onSubmit({ reason: reason, detail: detail.trim() });
+    }
+
+    return h(
+      Modal,
+      { onClose: onClose, title: "รายงานโพสต์", width: 520 },
+      h(ModalHeader, { title: "รายงานโพสต์", onClose: onClose }),
+      h(
+        "div",
+        { className: "flex flex-col gap-4 overflow-y-auto p-6" },
+        h(
+          "div",
+          { className: "rounded-xl border border-line bg-ice px-4 py-3" },
+          h("p", { className: "text-[12px] font-semibold uppercase tracking-wide text-muted" }, "กระทู้ที่เลือก"),
+          h("p", { className: "mt-0.5 line-clamp-2 text-[14px] font-semibold text-navy" }, post.title)
+        ),
+        err &&
+          h(
+            "p",
+            { role: "alert", className: "rounded-xl bg-danger/10 px-4 py-2.5 text-[14px] font-medium text-danger" },
+            err
+          ),
+        h(
+          "div",
+          { className: "flex flex-col gap-2" },
+          h("span", { className: "text-[13px] font-semibold text-muted" }, "เหตุผลในการรายงาน *"),
+          REPORT_REASONS.map(function (r) {
+            const active = reason === r;
+            return h(
+              "button",
+              {
+                key: r,
+                type: "button",
+                "aria-pressed": active,
+                onClick: function () {
+                  setReason(r);
+                  setErr("");
+                },
+                className: cx(
+                  "btn-press flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-left text-[14px] font-medium transition-colors",
+                  active
+                    ? "border-brandOrange bg-brandOrangeLight text-navy"
+                    : "border-line bg-white text-navy hover:border-ocean hover:bg-ice"
+                )
+              },
+              h("span", null, r),
+              h(
+                "span",
+                {
+                  className: cx(
+                    "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
+                    active ? "border-brandOrange bg-brandOrange text-white" : "border-line bg-white"
+                  )
+                },
+                active && h(Icon, { n: "check", size: 12 })
+              )
+            );
+          })
+        ),
+        h(
+          "div",
+          { className: "flex flex-col gap-1.5" },
+          h("label", { htmlFor: "rp-detail", className: "text-[13px] font-semibold text-muted" }, "รายละเอียดเพิ่มเติม (ไม่บังคับ)"),
+          h("textarea", {
+            id: "rp-detail",
+            rows: 3,
+            value: detail,
+            onChange: function (e) {
+              setDetail(e.target.value);
+            },
+            placeholder: "ระบุข้อมูลเพิ่มเติมเพื่อให้ทีมงานตรวจสอบได้เร็วขึ้น...",
+            className: cx(inputCls, "resize-none py-3")
+          })
+        ),
+        h(
+          "div",
+          { className: "flex justify-end gap-3 pt-1" },
+          h("button", { type: "button", className: btnGhost, onClick: onClose }, "ยกเลิก"),
+          h("button", { type: "button", className: btnDanger, onClick: submit }, "ส่งรายงาน")
+        )
+      )
+    );
+  }
+
   function Community() {
     const { mobile, toast, posts, setPosts, isLoggedIn, requireAuth, openLogin } = useApp();
     const [tab, setTab] = useState("all");
@@ -565,22 +754,25 @@ window.ITHeroPages = window.ITHeroPages || {};
     const [q, setQ] = useState("");
     const [tagSel, setTagSel] = useState([]);
     const [tagMenu, setTagMenu] = useState(false);
+    const [postMenuId, setPostMenuId] = useState(null);
     const [newOpen, setNewOpen] = useState(false);
     const [previewId, setPreviewId] = useState(null);
+    const [reportId, setReportId] = useState(null);
     const [delId, setDelId] = useState(null);
 
     useEffect(
       function () {
-        if (!tagMenu) return void 0;
+        if (!tagMenu && !postMenuId) return void 0;
         function close() {
           setTagMenu(false);
+          setPostMenuId(null);
         }
         window.addEventListener("click", close);
         return function () {
           window.removeEventListener("click", close);
         };
       },
-      [tagMenu]
+      [tagMenu, postMenuId]
     );
 
     const savedCount = useMemo(
@@ -679,6 +871,32 @@ window.ITHeroPages = window.ITHeroPages || {};
       setDelId(null);
       toast("ลบกระทู้เรียบร้อยแล้ว");
     }
+
+    function startReport(post) {
+      requireAuth("กรุณาเข้าสู่ระบบก่อนจึงจะสามารถรายงานกระทู้ได้", function () {
+        if (post.reported) {
+          toast("คุณได้รายงานโพสต์นี้ไปแล้ว อยู่ระหว่างการตรวจสอบ");
+          return;
+        }
+        setReportId(post.id);
+      });
+    }
+
+    function submitReport({ reason, detail }) {
+      patch(reportId, function (x) {
+        return Object.assign({}, x, {
+          reported: true,
+          reportReason: reason,
+          reportDetail: detail
+        });
+      });
+      setReportId(null);
+      toast("ส่งรายงานโพสต์เรียบร้อยแล้ว ทีมงานจะตรวจสอบต่อไป");
+    }
+
+    const reportTarget = posts.find(function (p) {
+      return p.id === reportId;
+    });
 
     return h(
       Page,
@@ -922,6 +1140,8 @@ window.ITHeroPages = window.ITHeroPages || {};
                   key: p.id,
                   p: p,
                   index: idx,
+                  menuOpen: postMenuId === p.id,
+                  setMenuOpen: setPostMenuId,
                   onOpen: function () {
                     setPreviewId(p.id);
                   },
@@ -947,6 +1167,9 @@ window.ITHeroPages = window.ITHeroPages || {};
                       toast(nextSaved ? "บันทึกกระทู้ไว้แล้ว (ดูได้ที่แท็บ โพสต์ที่บันทึกไว้)" : "ยกเลิกการบันทึกกระทู้แล้ว");
                     });
                   },
+                  onReport: function () {
+                    startReport(p);
+                  },
                   onDelete: function () {
                     setDelId(p.id);
                   }
@@ -969,7 +1192,16 @@ window.ITHeroPages = window.ITHeroPages || {};
           onClose: function () {
             setPreviewId(null);
           },
-          onShare: share
+          onShare: share,
+          onReport: startReport
+        }),
+      reportTarget &&
+        h(ReportModal, {
+          post: reportTarget,
+          onClose: function () {
+            setReportId(null);
+          },
+          onSubmit: submitReport
         }),
       delId &&
         h(Confirm, {
